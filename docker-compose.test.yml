@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Test Backend
+  backend-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ENVIRONMENT=testing
+      - LOG_LEVEL=DEBUG
+      - SECRET_KEY=test-secret-key
+    volumes:
+      - ./backend:/app
+    command: pytest
+    networks:
+      - test-network
+
+  # Test Frontend
+  frontend-test:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+    environment:
+      - NODE_ENV=test
+      - NEXT_PUBLIC_API_URL=http://backend-test:8000
+    volumes:
+      - ./frontend:/app
+    command: npm test -- --watchAll=false
+    depends_on:
+      - backend-test
+    networks:
+      - test-network
+
+  # Test Database
+  postgres-test:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=test_db
+      - POSTGRES_USER=test_user
+      - POSTGRES_PASSWORD=test_password
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    networks:
+      - test-network
+
+  # Test Redis
+  redis-test:
+    image: redis:7-alpine
+    networks:
+      - test-network
+
+networks:
+  test-network:
+    driver: bridge
+
+volumes:
+  postgres_test_data:
